@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import axios from "axios";
 import "./styles.css";
 
@@ -10,17 +10,17 @@ export default function App() {
   const [displayScore, setDisplayScore] = useState(0);
   const [error, setError] = useState("");
 
-  const animateScore = (finalScore) => {
+  const animateScore = (final) => {
     let current = 0;
-    const step = Math.max(1, Math.floor(finalScore / 30));
+    const step = Math.max(1, Math.floor(final / 30));
     const interval = setInterval(() => {
       current += step;
-      if (current >= finalScore) {
-        current = finalScore;
+      if (current >= final) {
+        current = final;
         clearInterval(interval);
       }
       setDisplayScore(current);
-    }, 12);
+    }, 20);
   };
 
   const doScan = async () => {
@@ -28,199 +28,112 @@ export default function App() {
     setResult(null);
     setDisplayScore(0);
 
-    if (!text.trim()) {
-      setError("Enter a wallet address");
+    if (!text) {
+      setError("Enter wallet address or website");
       return;
     }
 
     setLoading(true);
     try {
-      const res = await axios.post("https://trust-shield-backend-2.onrender.com/api/scan", {
+      const res = await axios.post("http://localhost:8000/api/scan", {
         input: text,
-        chain
+        chain,
       });
+
       setResult(res.data);
-      animateScore(res.data.score || 0);
-    } catch (err) {
-      setError(err.response?.data?.detail || err.message || "Scan failed");
+      animateScore(res.data.score);
+
+    } catch (e) {
+      setError(e.response?.data?.detail || e.message);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  };
-
-  const copyJSON = () => {
-    if (!result) return;
-    navigator.clipboard.writeText(JSON.stringify(result, null, 2));
-  };
-
-  const prettyTime = (ts) => {
-    if (!ts) return "—";
-    return ts;
   };
 
   return (
-    <div className="ts-app redesign v2">
-      <header className="topbar">
-        <div className="brand">TrustShield</div>
-      </header>
+    <div className="ts-app">
+      <header className="hero">
+        <div className="nav">
+          <div className="logo">TrustShield</div>
+          <div className="nav-right">
+            <a href="#">Docs</a>
+            <a href="#">GitHub</a>
+          </div>
+        </div>
 
-      <main className="container">
-        <section className="hero">
-          <div className="left">
+        <div className="hero-body">
+          <div className="copy">
             <h1>Trust Wallet Safety Checker</h1>
+            <p>
+              Before sending crypto, know it's safe. Instant safety scores for Ethereum, BSC and Polygon.
+            </p>
 
-            <div className="search-row">
+            <div className="search">
               <input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="0x..."
-                className="input"
+                placeholder="Paste wallet address or website..."
               />
 
-              <select
-                value={chain}
-                onChange={(e) => setChain(e.target.value)}
-                className="select"
-              >
+              <select value={chain} onChange={(e) => setChain(e.target.value)}>
                 <option value="ethereum">Ethereum</option>
                 <option value="bsc">BSC</option>
                 <option value="polygon">Polygon</option>
               </select>
 
-              <button onClick={doScan} className="btn" disabled={loading}>
+              <button onClick={doScan} className="check">
                 {loading ? "Scanning..." : "Check Safety"}
               </button>
             </div>
-
-            {error && <div className="error">{error}</div>}
           </div>
 
-          <div className="right-visual">
-            <div className="card-visual">
-              <div
-                className={`score-circle ${
-                  result
-                    ? result.score < 40
-                      ? "bad"
-                      : result.score < 70
-                      ? "warn"
-                      : "good"
-                    : ""
-                }`}
-              >
-                {displayScore}
-              </div>
-              <div className="score-meta">
-                {result ? result.label : "No result yet"}
-              </div>
-              <button className="btn small" onClick={copyJSON} disabled={!result}>
-                Copy JSON
-              </button>
-            </div>
+          <div className="hero-art">
+            <img src="hero.png" alt="hero" />
           </div>
+        </div>
+      </header>
+
+      <main className="content">
+        <section className="features">
+          <div className="f">Instant Risk Score</div>
+          <div className="f">On-Chain Red Flags</div>
+          <div className="f">AI Website Scam Detector</div>
         </section>
 
         <section className="result-area">
+          {loading && <div className="loading-spinner"></div>}
+
+          {!result && !loading && (
+            <div className="placeholder fade-in">
+              Paste an address and press <strong>Check Safety</strong>
+            </div>
+          )}
+
           {result && (
-            <>
-              <div className="grid-3">
-                <div className="panel summary">
-                  <h4>Summary</h4>
-                  <div><strong>Score:</strong> {result.score}</div>
-                  <div><strong>Total Tx:</strong> {result.summary?.total_tx}</div>
-                  <div><strong>Wallet Age:</strong> {result.summary?.age_days} days</div>
+            <div className="result-card fade-in">
+              <div className="left">
+                <div className={`circle ${
+                    result.score < 40 ? "bad" : result.score < 70 ? "warn" : "good"
+                  }`}>
+                  {displayScore}
                 </div>
+                <div className="status">{result.label}</div>
 
-                <div className="panel patterns">
-                  <h4>Flags</h4>
-                  {result.flags?.length
-                    ? result.flags.map((f, i) => (
-                        <span key={i} className="flag">{f}</span>
-                      ))
-                    : "None"}
-                </div>
-
-                <div className="panel ai">
-                  <h4>AI Recommendation</h4>
-                  <p
-                    style={{
-                      fontWeight: 600,
-                      color:
-                        result.score < 40
-                          ? "#ef4444"
-                          : result.score < 70
-                          ? "#f59e0b"
-                          : "#22c55e"
-                    }}
-                  >
-                    {result.ai_recommendation}
-                  </p>
-                </div>
-              </div>
-
-              {/* ✅ APPROVALS */}
-              <div className="panel approvals big">
-                <h4>Active Approvals</h4>
-                {result.approvals?.length ? (
-                  <table className="approvals-table">
-                    <thead>
-                      <tr>
-                        <th>Contract</th>
-                        <th>Spender</th>
-                        <th>Tx</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {result.approvals.map((a, i) => (
-                        <tr key={i}>
-                          <td className="mono">{a.contract}</td>
-                          <td className="mono">{a.spender}</td>
-                          <td>
-                            <a
-                              href={`https://etherscan.io/tx/${a.tx}`}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              View
-                            </a>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <div>None</div>
-                )}
-              </div>
-
-              {/* ✅ LAST 5 TRANSACTIONS */}
-              <div className="panel txs">
-                <h4>Last 5 Transactions</h4>
-                {result.summary?.last5?.length ? (
-                  <ul className="tx-list">
-                    {result.summary.last5
-                      .slice()
-                      .reverse()
-                      .map((t, i) => (
-                        <li key={i}>
-                          <a
-                            href={`https://etherscan.io/tx/${t.hash}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mono"
-                          >
-                            {t.hash}
-                          </a>
-                          <div className="tx-meta">
-                            {t.from} → {t.to} | {prettyTime(t.timeStamp)}
-                          </div>
-                        </li>
-                      ))}
+                <div className="flags">
+                  <h4>Red Flags</h4>
+                  <ul>
+                    {result.reasons?.length
+                      ? result.reasons.map((r, i) => <li key={i}>{r}</li>)
+                      : <li>No flags</li>}
                   </ul>
-                ) : (
-                  <div>None</div>
-                )}
+                </div>
               </div>
-            </>
+
+              <div className="right">
+                <h4>Details</h4>
+                <pre>{JSON.stringify(result, null, 2)}</pre>
+              </div>
+            </div>
           )}
         </section>
       </main>
