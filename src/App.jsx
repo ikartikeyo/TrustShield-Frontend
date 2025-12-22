@@ -1,144 +1,148 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import axios from "axios";
 import "./styles.css";
 
+const API_URL = "https://trust-shield-backend-2.onrender.com/api/scan";
+
 export default function App() {
-  const [text, setText] = useState("");
+  const [input, setInput] = useState("");
   const [chain, setChain] = useState("ethereum");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
-  const [displayScore, setDisplayScore] = useState(0);
+  const [score, setScore] = useState(0);
   const [error, setError] = useState("");
 
-  const animateScore = (final) => {
+  const animateScore = (finalScore) => {
     let current = 0;
-    const step = Math.max(1, Math.floor(final / 30));
+    const step = Math.max(1, Math.floor(finalScore / 25));
     const interval = setInterval(() => {
       current += step;
-      if (current >= final) {
-        current = final;
+      if (current >= finalScore) {
+        current = finalScore;
         clearInterval(interval);
       }
-      setDisplayScore(current);
-    }, 20);
+      setScore(current);
+    }, 15);
   };
 
-  const doScan = async () => {
-    setError("");
-    setResult(null);
-    setDisplayScore(0);
-
-    if (!text) {
-      setError("Enter wallet address or website");
+  const scan = async () => {
+    if (!input.trim()) {
+      setError("Please enter a wallet address");
       return;
     }
 
+    setError("");
+    setResult(null);
+    setScore(0);
     setLoading(true);
+
     try {
-      const res = await axios.post("http://localhost:8000/api/scan", {
-        input: text,
+      const res = await axios.post(API_URL, {
+        input,
         chain,
       });
 
       setResult(res.data);
-      animateScore(res.data.score);
-
-    } catch (e) {
-      setError(e.response?.data?.detail || e.message);
+      animateScore(res.data.score || 0);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Scan failed");
     } finally {
       setLoading(false);
     }
   };
 
+  const copyJSON = () => {
+    if (result) {
+      navigator.clipboard.writeText(JSON.stringify(result, null, 2));
+    }
+  };
+
   return (
-    <div className="ts-app">
-      <header className="hero">
-        <div className="nav">
-          <div className="logo">TrustShield</div>
-          <div className="nav-right">
-            <a href="#">Docs</a>
-            <a href="#">GitHub</a>
-          </div>
-        </div>
-
-        <div className="hero-body">
-          <div className="copy">
-            <h1>Trust Wallet Safety Checker</h1>
-            <p>
-              Before sending crypto, know it's safe. Instant safety scores for Ethereum, BSC and Polygon.
-            </p>
-
-            <div className="search">
-              <input
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder="Paste wallet address or website..."
-              />
-
-              <select value={chain} onChange={(e) => setChain(e.target.value)}>
-                <option value="ethereum">Ethereum</option>
-                <option value="bsc">BSC</option>
-                <option value="polygon">Polygon</option>
-              </select>
-
-              <button onClick={doScan} className="check">
-                {loading ? "Scanning..." : "Check Safety"}
-              </button>
-            </div>
-          </div>
-
-          <div className="hero-art">
-            <img src="hero.png" alt="hero" />
-          </div>
-        </div>
+    <div className="app">
+      <header className="header">
+        <h1>TrustShield</h1>
+        <p>AI-powered Crypto Scam Detection</p>
       </header>
 
-      <main className="content">
-        <section className="features">
-          <div className="f">Instant Risk Score</div>
-          <div className="f">On-Chain Red Flags</div>
-          <div className="f">AI Website Scam Detector</div>
-        </section>
+      <section className="search">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="0x... wallet address"
+        />
 
-        <section className="result-area">
-          {loading && <div className="loading-spinner"></div>}
+        <select value={chain} onChange={(e) => setChain(e.target.value)}>
+          <option value="ethereum">Ethereum</option>
+          <option value="bsc">BSC</option>
+          <option value="polygon">Polygon</option>
+        </select>
 
-          {!result && !loading && (
-            <div className="placeholder fade-in">
-              Paste an address and press <strong>Check Safety</strong>
-            </div>
+        <button onClick={scan} disabled={loading}>
+          {loading ? "Scanning..." : "Scan Wallet"}
+        </button>
+
+        {error && <div className="error">{error}</div>}
+      </section>
+
+      {result && (
+        <section className="result">
+          <div
+            className={`score ${
+              score < 40 ? "bad" : score < 70 ? "warn" : "good"
+            }`}
+          >
+            {score}
+          </div>
+
+          <div className="label">{result.label}</div>
+
+          <div className="box">
+            <h3>Summary</h3>
+            <p><strong>Address:</strong> {result.address}</p>
+            <p><strong>Chain:</strong> {result.chain}</p>
+            <p><strong>Total TX:</strong> {result.summary?.total_tx ?? "—"}</p>
+            <p><strong>Wallet Age:</strong> {result.summary?.age_days ?? "—"} days</p>
+          </div>
+
+          <div className="box">
+            <h3>Flags</h3>
+            {result.flags?.length ? (
+              <ul>
+                {result.flags.map((f, i) => (
+                  <li key={i}>{f}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>No flags detected</p>
+            )}
+          </div>
+
+          <div className="box">
+            <h3>Evidence</h3>
+            {result.evidence?.length ? (
+              <ul>
+                {result.evidence.map((e, i) => (
+                  <li key={i}>{typeof e === "string" ? e : e.msg}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>No evidence</p>
+            )}
+          </div>
+
+          {result.ai_recommendation && (
+            <div className="alert">{result.ai_recommendation}</div>
           )}
 
-          {result && (
-            <div className="result-card fade-in">
-              <div className="left">
-                <div className={`circle ${
-                    result.score < 40 ? "bad" : result.score < 70 ? "warn" : "good"
-                  }`}>
-                  {displayScore}
-                </div>
-                <div className="status">{result.label}</div>
-
-                <div className="flags">
-                  <h4>Red Flags</h4>
-                  <ul>
-                    {result.reasons?.length
-                      ? result.reasons.map((r, i) => <li key={i}>{r}</li>)
-                      : <li>No flags</li>}
-                  </ul>
-                </div>
-              </div>
-
-              <div className="right">
-                <h4>Details</h4>
-                <pre>{JSON.stringify(result, null, 2)}</pre>
-              </div>
-            </div>
-          )}
+          <button className="copy" onClick={copyJSON}>
+            Copy Full JSON
+          </button>
         </section>
-      </main>
+      )}
 
-      <footer className="footer">© TrustShield</footer>
+      <footer className="footer">
+        Cipher Squad © TrustShield
+      </footer>
     </div>
   );
 }
