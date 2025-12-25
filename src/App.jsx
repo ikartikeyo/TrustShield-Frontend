@@ -94,7 +94,13 @@ export default function App() {
           </>
         )}
       </main>
-      
+      <footer class="ts-footer">
+  <div class="footer-text">
+    Developed by <span>Cipher Squad</span>, led by <span>Kartikey Pandey</span>
+  </div>
+  <div class="footer-brand">TrustShield ©</div>
+</footer>
+
     </div>
   );
 }
