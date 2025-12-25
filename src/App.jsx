@@ -25,7 +25,7 @@ export default function App() {
     setLoading(true);
 
     try {
-      const res = await axios.post("http://localhost:8000/api/scan", {
+      const res = await axios.post("https://trustshield-backend-yt50.onrender.com/api/scan", {
         input: text,
         chain
       });
